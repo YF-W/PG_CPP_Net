@@ -1,0 +1,156 @@
+{
+  "datasetCommonParams": {
+    "dataset_root_dir": "/public/home/sixinheyi/MSA/dataset/",
+    "mosi": {
+      "aligned": {
+        "featurePath": "MOSI/Processed/aligned_50.pkl",
+        "seq_lens": [50, 50, 50],
+        "feature_dims": [768, 5, 20],
+        "train_samples": 1284,
+        "num_classes": 3,
+        "language": "en",
+        "KeyEval": "Loss",
+        "missing_rate": [0.2, 0.2, 0.2],
+        "missing_seed": [1111, 1111, 1111]
+      },
+      "unaligned": {
+        "featurePath": "MOSI/Processed/unaligned_50.pkl",
+        "seq_lens": [50, 500, 375],
+        "feature_dims": [768, 5, 20],
+        "train_samples": 1284,
+        "num_classes": 3,
+        "language": "en",
+        "KeyEval": "Loss",
+        "missing_rate": [0.2, 0.2, 0.2],
+        "missing_seed": [1111, 1111, 1111]
+      }
+    },
+    "mosei": {
+      "aligned": {
+        "featurePath": "MOSEI/Processed/aligned_50.pkl",
+        "seq_lens": [50, 50, 50],
+        "feature_dims": [768, 74, 35],
+        "train_samples": 16326,
+        "num_classes": 3,
+        "language": "en",
+        "KeyEval": "Loss",
+        "missing_rate": [0.2, 0.2, 0.2],
+        "missing_seed": [1111, 1111, 1111]
+      },
+      "unaligned": {
+        "featurePath": "MOSEI/Processed/unaligned_50.pkl",
+        "seq_lens": [50, 500, 375],
+        "feature_dims": [768, 74, 35],
+        "train_samples": 16326,
+        "num_classes": 3,
+        "language": "en",
+        "KeyEval": "Loss",
+        "missing_rate": [0.2, 0.2, 0.2],
+        "missing_seed": [1111, 1111, 1111]
+      }
+    },
+    "sims": {
+      "unaligned": {
+        "featurePath": "SIMS/Processed/unaligned_39.pkl",
+        "seq_lens": [39, 400, 55],
+        "feature_dims": [768, 33, 709],
+        "train_samples": 1368,
+        "num_classes": 3,
+        "language": "cn",
+        "KeyEval": "Loss",
+        "missing_rate": [0.2, 0.2, 0.2],
+        "missing_seed": [1111, 1111, 1111]
+      }
+    },
+    "simsv2": {
+      "unaligned": {
+        "featurePath": "SIMSV2/Processed/unaligned.pkl",
+        "seq_lens": [39, 400, 55],
+        "feature_dims": [768, 33, 709],
+        "train_samples": 2722,
+        "num_classes": 3,
+        "language": "cn",
+        "KeyEval": "Loss",
+        "missing_rate": [0.2, 0.2, 0.2],
+        "missing_seed": [1111, 1111, 1111]
+      }
+    }
+  },
+  "base": {
+    "commonParams": {
+      "need_data_aligned": true,
+      "need_model_aligned": true,
+      "need_normalized": true,
+      "early_stop": 8,
+      "max_epochs": 200,
+      "dst_embedding_dim": 128,
+      "embedding_depth": 1,
+      "embedding_heads": 8,
+      "fusion_depth": 2,
+      "fusion_heads": 8,
+      "cross_depth": 2,
+      "cross_heads": 8,
+      "mlp_dim": 256,
+      "target_seq_len": 32,
+      "hidden_dim": 128,
+      "num_pred_stages": 3,
+      "contrast_weight": 0.03,
+      "max_weight_delta": 0.1,
+      "contrast_temperature": 0.1
+    },
+    "datasetParams": {
+      "mosi": {
+        "hidden_dims": 128,
+        "num_layers": 4,
+        "dropout": 0.5,
+        "batch_size": 32,
+        "learning_rate": 0.001,
+        "weight_decay": 0.001,
+        "text_dim": 768,
+        "audio_dim": 5,
+        "video_dim": 20,
+        "mmi_tau": 0.4,
+        "mmi_weight": 0.2
+      },
+      "mosei": {
+        "hidden_dims": 256,
+        "num_layers": 2,
+        "dropout": 0.4,
+        "batch_size": 128,
+        "learning_rate": 0.001,
+        "weight_decay": 0.001,
+        "text_dim": 768,
+        "audio_dim": 74,
+        "video_dim": 35,
+        "mmi_tau": 0.2,
+        "mmi_weight": 0.1
+      },
+      "sims": {
+        "hidden_dims": 128,
+        "num_layers": 3,
+        "dropout": 0.45,
+        "batch_size": 32,
+        "learning_rate": 0.00035,
+        "weight_decay": 0.001,
+        "text_dim": 768,
+        "audio_dim": 33,
+        "video_dim": 709,
+        "mmi_tau": 0.5,
+        "mmi_weight": 0.2
+      },
+      "simsv2": {
+        "hidden_dims": 96,
+        "num_layers": 2,
+        "dropout": 0.35,
+        "batch_size": 32,
+        "learning_rate": 0.0003,
+        "weight_decay": 0.001,
+        "text_dim": 768,
+        "audio_dim": 25,
+        "video_dim": 177,
+        "mmi_tau": 0.25,
+        "mmi_weight": 0.20
+      }
+    }
+  }
+}
