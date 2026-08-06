@@ -22,9 +22,6 @@ from einops import rearrange, repeat
 from typing import Optional, Tuple, Dict
 
 
-
-
-# =================== 个性聚类 =================== #
 class PersonalityClustering(nn.Module):
     def __init__(self, feature_dim, max_prototypes=8, tau=0.2, momentum=0.999):
         super().__init__()
@@ -70,7 +67,6 @@ class PersonalityClustering(nn.Module):
 
             max_val, max_idx = prob.max(dim=0)
 
-            # EMA慢更新
             if max_val > 0.8:
                 self.prototypes[max_idx] = F.normalize(
                     self.momentum * self.prototypes[max_idx]
@@ -84,12 +80,7 @@ class PersonalityClustering(nn.Module):
 
         self.num_active = torch.tensor(K, device=self.num_active.device)
 
-# =================== 个性注意力 =================== #
 class PersonalityAttention(nn.Module):
-    """
-    人格条件注意力
-    - 每个样本根据人格概率加权原型向量
-    """
     def __init__(self, input_dim):
         super().__init__()
         self.out = nn.Linear(input_dim, input_dim)
@@ -104,11 +95,8 @@ class PersonalityAttention(nn.Module):
         p_vec = self.norm(p_vec).unsqueeze(1)
         return x + self.out(p_vec)
     
-# =================== 个性Gate =================== #
+
 class PersonalityGate(nn.Module):
-    """
-    每个原型独立 gate，通过概率加权生成样本调制向量
-    """
     def __init__(self, dim):
         super().__init__()
         self.gate_proj = nn.Linear(dim, dim)
@@ -154,35 +142,13 @@ class PersonalityModule(nn.Module):
 
         p, proto = self.clustering(cls)
 
-        # personality vector
         p_vec = torch.matmul(p, proto).unsqueeze(1)
 
-        # attention / gate
         x_att = self.attention(x_t, p, proto)
         x_gate = self.gate(x_t, p, proto)
 
-        # residual normalization
         delta = (x_att - x_t) + (x_gate - x_t) + p_vec
 
-        #     # ===== 调试 =====
-        # print("p shape =", p.shape)
-        # print("num_active =", self.clustering.num_active.item())
-        # print("p first sample =", p[0])
-        # if not hasattr(self, "_debug_printed"):
-        #     print("\n========== Personality Debug ==========")
-        #     print("cls mean =", cls.mean().item())
-        #     print("cls std  =", cls.std().item())
-        #     print("p mean   =", p.mean().item())
-        #     print("p std    =", p.std().item())
-        #     print("proto mean =", proto.mean().item())
-        #     print("proto std  =", proto.std().item())
-        #     print("K       =", self.clustering.num_active.item())
-        #     print("=======================================\n")
-        #     self._debug_printed = True
-        #     # =================
-        
-        
-        # soft-gate
         gate = torch.sigmoid(self.fuse(delta.mean(1, keepdim=True)))
 
         x_out = x_t + gate * delta * 0.05
@@ -317,7 +283,6 @@ class Attention(nn.Module):
         out = rearrange(out, 'b h n d -> b n (h d)')
         return self.to_out(out)
 
-# 2. 前馈网络模块
 class FeedForward(nn.Module):
     def __init__(self, dim: int, mlp_dim: int, dropout: float = 0.):
         super().__init__()
@@ -386,11 +351,8 @@ class ModalDiffExtractor(nn.Module):
             )
         )
 
-        # 保留个体差异
         diff = x * gate
 
-
-        # token relation
         diff = diff + self.self_attn(
             self.norm1(diff)
         )
@@ -438,10 +400,8 @@ class PairDeCommonExtractor(nn.Module):
             nn.GELU()
         )
 
-        # 公共信息估计
         self.common_proj = nn.Linear(dim, dim)
 
-        # 自适应去公共系数
         self.alpha_proj = nn.Linear(dim, dim)
 
         self.ffn = nn.Sequential(
@@ -516,21 +476,16 @@ class FullCustomCrossAttention(nn.Module):
         self.heads = heads
         self.dim_head = dim_head
         self.scale = dim_head ** -0.5
-
-
         # ==================================================
         # Query
         # Diff features generate personalized queries
         # ==================================================
-
         self.query_proj = nn.Sequential(
             nn.Linear(3 * dim, dim),
             nn.LayerNorm(dim),
             nn.GELU(),
             nn.Linear(dim, inner_dim)
         )
-
-
         # ==================================================
         # Key
         # Original modalities provide semantic anchors
@@ -541,15 +496,11 @@ class FullCustomCrossAttention(nn.Module):
             nn.LayerNorm(dim),
             nn.GELU()
         )
-
-
         self.key_proj = nn.Linear(
             dim,
             inner_dim,
             bias=False
         )
-
-
         # ==================================================
         # Adaptive modality weighting
         # ==================================================
@@ -557,8 +508,6 @@ class FullCustomCrossAttention(nn.Module):
         self.modal_score = nn.Sequential(
             nn.Linear(dim,1)
         )
-
-
         # ==================================================
         # High level value
         # Diff + DeCommon
@@ -573,20 +522,16 @@ class FullCustomCrossAttention(nn.Module):
             nn.GELU()
         )
 
-
         self.high_proj = nn.Linear(
             dim,
             inner_dim,
             bias=False
         )
 
-
-
         # ==================================================
         # Low level value
         # Enhancement
         # ==================================================
-
         self.low_value = nn.Sequential(
             nn.Linear(
                 3 * dim,
@@ -596,18 +541,15 @@ class FullCustomCrossAttention(nn.Module):
             nn.GELU()
         )
 
-
         self.low_proj = nn.Linear(
             dim,
             inner_dim,
             bias=False
         )
 
-
         # ==================================================
         # Hierarchical gate
         # ==================================================
-
         self.level_gate = nn.Sequential(
             nn.Linear(
                 inner_dim,
@@ -621,11 +563,9 @@ class FullCustomCrossAttention(nn.Module):
             nn.Sigmoid()
         )
 
-
         # ==================================================
         # output
         # ==================================================
-
         self.out_proj = nn.Sequential(
             nn.Linear(
                 inner_dim,
@@ -633,41 +573,28 @@ class FullCustomCrossAttention(nn.Module):
             ),
             nn.Dropout(dropout)
         )
-
-
         self.norm = nn.LayerNorm(dim)
-
         self.dropout = nn.Dropout(dropout)
-
-
 
     def forward(
         self,
         h_t_diff,
         h_a_diff,
         h_v_diff,
-
         h_t,
         h_a,
         h_v,
-
         h_t_enh,
         h_a_enh,
         h_v_enh,
-
         ta_decommon,
         tv_decommon,
         av_decommon
     ):
-
-
         B,N,D = h_t_diff.shape
-
-
         # ==================================================
         # 1. Query from difference information
         # ==================================================
-
         q_input = torch.cat(
             [
                 h_t_diff,
@@ -676,16 +603,10 @@ class FullCustomCrossAttention(nn.Module):
             ],
             dim=-1
         )
-
-
         q = self.query_proj(q_input)
-
-
-
         # ==================================================
         # 2. Key from original modality semantics
         # ==================================================
-
         modal = torch.cat(
             [
                 h_t,
@@ -694,18 +615,11 @@ class FullCustomCrossAttention(nn.Module):
             ],
             dim=-1
         )
-
-
         k = self.key_fusion(modal)
-
         k = self.key_proj(k)
-
-
-
         # ==================================================
         # 3. Value
         # ==================================================
-
         high = torch.cat(
             [
                 h_t_diff,
@@ -718,12 +632,9 @@ class FullCustomCrossAttention(nn.Module):
             dim=-1
         )
 
-
         high = self.high_proj(
             self.high_value(high)
         )
-
-
 
         low = torch.cat(
             [
@@ -734,29 +645,22 @@ class FullCustomCrossAttention(nn.Module):
             dim=-1
         )
 
-
         low = self.low_proj(
             self.low_value(low)
         )
-
-
-
         # ==================================================
         # Multi-head
         # ==================================================
-
         q = rearrange(
             q,
             'b n (h d)->b h n d',
             h=self.heads
         )
-
         k = rearrange(
             k,
             'b n (h d)->b h n d',
             h=self.heads
         )
-
 
         high = rearrange(
             high,
@@ -764,25 +668,20 @@ class FullCustomCrossAttention(nn.Module):
             h=self.heads
         )
 
-
         low = rearrange(
             low,
             'b n (h d)->b h n d',
             h=self.heads
         )
-
-
         # ==================================================
         # Cross Attention
         # ==================================================
-
         attn = torch.matmul(
             q,
             k.transpose(-1,-2)
         )
 
         attn = attn * self.scale
-
 
         attn = F.softmax(
             attn,
@@ -791,61 +690,38 @@ class FullCustomCrossAttention(nn.Module):
 
         attn = self.dropout(attn)
 
-
-
         high_out = torch.matmul(
             attn,
             high
         )
 
-
         low_out = torch.matmul(
             attn,
             low
         )
-
-
-
         # ==================================================
         # Hierarchical Fusion
         # ==================================================
-
         q_merge = rearrange(
             q,
             'b h n d -> b n (h d)'
         )
-
-
         gate = self.level_gate(q_merge)
-
-
         gate = repeat(
             gate,
             'b n 1 -> b h n 1',
             h=self.heads
         )
-
-
-
         out = (
             gate * high_out
             +
             (1-gate) * low_out
         )
-
-
-
         out = rearrange(
             out,
             'b h n d -> b n (h d)'
         )
-
-
-
         out = self.out_proj(out)
-
-
-
         # ==================================================
         # Residual preserve difference
         # ==================================================
@@ -853,8 +729,6 @@ class FullCustomCrossAttention(nn.Module):
         out = self.norm(
             out + h_t_diff
         )
-
-
         return out
 
 class PreNorm(nn.Module):
@@ -899,23 +773,13 @@ class MultiStagePredictionGuider(nn.Module):
         self.max_weight_delta = max_weight_delta
         self.temperature = temperature
 
-        # ---------------------------------------------------------
-        # 1) 统一特征投影
-        # ---------------------------------------------------------
         self.feat_proj = nn.Sequential(
             nn.Linear(dim, dim),
             nn.LayerNorm(dim)
         )
 
-        # ---------------------------------------------------------
-        # 2) 可学习全局先验权重
-        # ---------------------------------------------------------
         self.init_weights = nn.Parameter(torch.ones(4) / 4)
 
-        # ---------------------------------------------------------
-        # 3) 样本级动态权重生成器（train/test 都能用）
-        # 输入：concat([enh, diff, mod, fused]) -> [B, 4]
-        # ---------------------------------------------------------
         hidden = max(dim // 2, 32)
         self.weight_generator = nn.Sequential(
             nn.Linear(dim * 4, dim),
@@ -926,11 +790,6 @@ class MultiStagePredictionGuider(nn.Module):
             nn.Linear(hidden, 4)
         )
 
-        # ---------------------------------------------------------
-        # 4) stage-aware 权重微调器
-        # 输入：weighted_feat + stage_emb + 3种交互项 = 5 * dim
-        # 输出：4维logits增量
-        # ---------------------------------------------------------
         self.stage_emb = nn.Embedding(num_stages, dim)
         self.stage_weight_refiner = nn.Sequential(
             nn.Linear(dim * 5, dim),
@@ -939,9 +798,6 @@ class MultiStagePredictionGuider(nn.Module):
             nn.Linear(dim, 4)
         )
 
-        # ---------------------------------------------------------
-        # 5) 预测头
-        # ---------------------------------------------------------
         self.pred_head = nn.Sequential(
             nn.Linear(dim, dim // 2),
             nn.GELU(),
@@ -949,9 +805,6 @@ class MultiStagePredictionGuider(nn.Module):
             nn.Linear(dim // 2, 1)
         )
 
-    # =========================================================
-    # 基础动态权重（测试也可用）
-    # =========================================================
     def _compute_base_weights(self, enh, diff, mod, fused):
         """
         enh/diff/mod/fused: [B, D]
@@ -965,9 +818,6 @@ class MultiStagePredictionGuider(nn.Module):
         weights = F.softmax(logits / self.temperature, dim=-1)
         return weights
 
-    # =========================================================
-    # stage-aware 权重微调（train/test 都可用）
-    # =========================================================
     def _refine_weights_by_stage(self, features, weights, stage_idx):
         """
         features: [B, 4, D]
@@ -996,9 +846,6 @@ class MultiStagePredictionGuider(nn.Module):
         new_weights = F.softmax(weights + delta_logits, dim=-1)
         return new_weights
 
-    # =========================================================
-    # 训练时基于梯度的 refinement（保留你的核心思想）
-    # =========================================================
     def _grad_refine_weights(self, weights, enh, diff, mod, fused, pred, label):
         """
         weights: [B, 4]
@@ -1025,14 +872,12 @@ class MultiStagePredictionGuider(nn.Module):
         grad_norm = torch.norm(feat_grads, dim=-1)   # [B, 4]
         grad_norm = grad_norm / (grad_norm.sum(dim=1, keepdim=True) + 1e-8)
 
-        # 梯度越小，说明该分支当前更稳定/更可靠，适当提高权重
         weight_coeff = torch.exp(
             -grad_norm
         )
         new_weights = weights * weight_coeff
         new_weights = F.softmax(new_weights, dim=-1)
 
-        # 限制每一步更新幅度，避免 collapse
         weight_delta = new_weights - weights
         weight_delta = torch.clamp(
             weight_delta,
@@ -1112,7 +957,6 @@ class MultiStagePredictionGuider(nn.Module):
             final_pred = stage_preds[-1]
             final_weights = stage_weights_record[-1]
         else:
-            # 推理时更稳一点：预测取多阶段平均，权重也取多阶段平均
             final_pred = torch.mean(torch.stack(stage_preds, dim=0), dim=0)           # [B, 1]
             final_weights = torch.mean(torch.stack(stage_weights_record, dim=0), dim=0)  # [B, 4]
 
@@ -1136,20 +980,6 @@ class MultiStagePredictionGuider(nn.Module):
 
 
 class IntraModalMMILoss(nn.Module):
-    """
-    Intra-modal MMI:
-    对齐同一模态内的 global representation 和 local token representations
-
-    输入:
-        global_feat: [B, D]
-        local_feat : [B, L, D]
-
-    核心改动:
-    1) 不要求 BaseModel 先把 local mean 掉，保留 token 级别信息
-    2) 用 sample-level token aggregation 构造正样本
-    3) 对称 InfoNCE（global->local, local->global）
-    4) 数值更稳定
-    """
     def __init__(self, temperature: float = 0.1, name: str = "intra", debug: bool = False):
         super().__init__()
         self.temp = temperature
@@ -1162,11 +992,6 @@ class IntraModalMMILoss(nn.Module):
         global_feat: torch.Tensor,
         local_feat: torch.Tensor
     ) -> torch.Tensor:
-        """
-        global_feat : [B, D]
-        local_feat  : [B, L, D]
-        """
-
         # 1. token -> sample
         local_summary = local_feat.mean(dim=1)        # [B, D]
 
@@ -1233,15 +1058,6 @@ class IntraModalMMILoss(nn.Module):
 
 
 class InterModalMMILoss(nn.Module):
-    """
-    Inter-modal MMI:
-    对齐不同模态之间的全局表示
-
-    输入:
-        feat1: [B, D]
-        feat2: [B, D]
-    """
-
     def __init__(self, temperature: float = 0.1,
                  name: str = "inter",
                  debug: bool = False):
@@ -1264,7 +1080,6 @@ class InterModalMMILoss(nn.Module):
         # 2. similarity matrix
         logits = torch.matmul(feat1, feat2.t()) / self.temp
 
-        # 数值稳定检查
         if self.training:
             if torch.isnan(logits).any():
                 raise RuntimeError(f"[{self.name}] logits contains NaN")
@@ -1310,12 +1125,6 @@ class InterModalMMILoss(nn.Module):
         print(f"[{prefix}] =================================\n")
 
 class DeCommonMMILoss(nn.Module):
-    """
-    De-common MMI:
-    使去公共特征与对应标签保持一致，
-    不同样本作为负样本进行InfoNCE学习。
-    """
-
     def __init__(
         self,
         temperature: float = 0.2,
@@ -1638,10 +1447,6 @@ class BaseModel(nn.Module):
         return global_feat, local_feat
 
     def _build_inter_feat(self, h: torch.Tensor, proj: nn.Module) -> torch.Tensor:
-        """
-        构造跨模态对齐特征:
-        feat = proj(cls + mean(local))
-        """
         cls_feat = h[:, 0]
         local_mean = h[:, 1:].mean(dim=1)
         feat = cls_feat + local_mean
@@ -1670,13 +1475,11 @@ class BaseModel(nn.Module):
         h_v = self._embed_modal(video, self.embedding_v, cls_token)
 
         # =========================
-        # 2) Personality 注入（当前只改 text）
+        # 2) Personality 注入
         # =========================
         h_t, p, proto = self.personality_module(h_t, h_a, h_v)
 
-        # =========================
-        # 3) MMI：先算，避免后面 diff/enh 干扰 MMI 学习
-        # =========================
+
         intra_mmi_loss = torch.tensor(0.0, device=self.device)
         inter_mmi_loss = torch.tensor(0.0, device=self.device)
 
@@ -1825,7 +1628,6 @@ class BaseModel(nn.Module):
         if self.training and label is not None:
             task_loss = pred_result['total_loss']
 
-            # 不再简单平均，改为显式加权
             mmi_total_loss = (
                 self.intra_weight * intra_mmi_loss +
                 self.inter_weight * inter_mmi_loss +
